@@ -4662,7 +4662,6 @@ _KR.HL.launchers = function()
 	end
 	out[#out + 1] = { "UI Settings", Color3.fromRGB(255, 255, 255), function(z) return _KR.HL.glyph("uiset", z) end, _KR.HL.settings }
 	out[#out + 1] = { "News", Color3.fromRGB(79, 125, 224), function(z) return _KR.HL.glyph("news", z) end, function() _KR.HL.news() end }
-	out[#out + 1] = { "Updates", Color3.fromRGB(96, 150, 240), function(z) return _KR.HL.glyph("news", z) end, _KR.HL.updates }
 	out[#out + 1] = { "Guide", Color3.fromRGB(138, 99, 210), function(z) return _KR.HL.glyph("guide", z) end, _KR.HL.guide }
 	out[#out + 1] = { "Chat", Color3.fromRGB(124, 92, 214), function(z) return _KR.HL.glyph("chat", z) end, function() _KR.HL.chat() end }
 	out[#out + 1] = { "Discord", Color3.fromRGB(88, 101, 242), function(z) return _KR.HL.glyph("discord", z) end, _KR.HL.discord }
@@ -4786,6 +4785,21 @@ _KR.HL.Start = function(h)
 end
 
 
+-- Update preview is part of the dashboard, not a separate floating Home button.
+_KR.HL.updateCard = function(parent, order)
+	local item = (_KR._updateLogEntries and _KR._updateLogEntries[1]) or {version = "v1.2.0", title = "Maintenance & menu update", note = "Thanks for your patience while I work on the remake! — XWrath"}
+	local card = new("TextButton", { Name = "DashboardUpdateLog", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.fromRGB(28, 52, 91), BackgroundTransparency = 0.05, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 110), LayoutOrder = order or 1, ClipsDescendants = true, Parent = parent }); corner(card, 12)
+	new("UIGradient", { Rotation = 20, Color = ColorSequence.new(Color3.fromRGB(28, 52, 91), Color3.fromRGB(42, 74, 122)), Parent = card })
+	local pic = new("ImageLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(54, 82), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Crop, Parent = card }); corner(pic, 8)
+	if _KR._registerUpdateImage then _KR._registerUpdateImage(pic) end
+	lbl({ Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -86, 0, 16), Text = "UPDATE LOG  ·  " .. tostring(item.version or ""), Font = FONTB, TextColor3 = Color3.fromRGB(180, 210, 255), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
+	lbl({ Position = UDim2.fromOffset(14, 30), Size = UDim2.new(1, -86, 0, 20), Text = tostring(item.title or "Maintenance"), Font = FONTB, TextColor3 = Color3.new(1, 1, 1), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
+	lbl({ Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -86, 0, 18), Text = "Maintenance · Menu animations · Startup warning", TextColor3 = Color3.fromRGB(220, 231, 250), TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
+	lbl({ Position = UDim2.fromOffset(14, 74), Size = UDim2.new(1, -86, 0, 24), Text = tostring(item.note or ""), TextColor3 = Color3.fromRGB(200, 218, 245), TextSize = 11, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
+	card.MouseButton1Click:Connect(function() _KR.HL.updates() end)
+	return card
+end
+
 _KR.HL.Widgets = function(h)
 	local wide = _KR.HL.wide(); local W = _KR.homeWidth("Widgets")
 	local name = _KR.HL.who()
@@ -4872,7 +4886,8 @@ _KR.HL.Widgets = function(h)
 	local cl = new("Frame", { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 1, -22), BackgroundTransparency = 1, Parent = cr }); vlist(cl, 0)
 	for i, p in ipairs(_KR.HL.CREDITS) do lbl({ Size = UDim2.new(1, 0, 0, 14.5), RichText = true, Text = "<b>" .. p[1] .. "</b>  " .. p[2], TextSize = 10.5, TextColor3 = T.txt2, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i, Parent = cl }) end
 
-	local hu = new("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.05, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 3, Parent = board }); corner(hu, 10); pad(hu, 14, 14, 12, 12); vlist(hu, 4)
+	local updateCard = _KR.HL.updateCard(board, 3); cards[#cards + 1] = updateCard
+	local hu = new("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.05, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 4, Parent = board }); corner(hu, 10); pad(hu, 14, 14, 12, 12); vlist(hu, 4)
 	do local r = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16), LayoutOrder = 1, Parent = hu })
 		local d = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0, Parent = r }); corner(d, 2)
 		lbl({ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -14, 1, 0), Text = "Notice", Font = FONTB, TextSize = 12, TextColor3 = Color3.fromRGB(255, 255, 255), TextXAlignment = Enum.TextXAlignment.Left, Parent = r }) end
@@ -5024,7 +5039,15 @@ end
 
 local function buildHome(h)
 	do local lay = _KR.homeLay(); _KR._hlWideBuilt = _KR.HL.wide(); h.Size = UDim2.fromOffset(_KR.homeWidth(lay), 0)
-		if lay ~= "Dashboard" and _KR.HL[lay] then return _KR.HL[lay](h) end end
+		if lay ~= "Dashboard" and _KR.HL[lay] then
+			local built = _KR.HL[lay](h)
+			if lay ~= "Widgets" then
+				local c = _KR.HL.updateCard(h, 99)
+				if built and built.cards then table.insert(built.cards, c) end
+			end
+			return built
+		end
+	end
 	local name = (LocalPlayer.DisplayName ~= "" and LocalPlayer.DisplayName) or LocalPlayer.Name
 	if SET.hideName then name = "Hidden" end
 	local uname = SET.hideName and "@hidden" or ("@" .. LocalPlayer.Name)
@@ -5196,6 +5219,7 @@ local function buildHome(h)
 	end)
 
 
+	local dashboardUpdateCard = _KR.HL.updateCard(main, 3)
 	local warn = new("Frame", { BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = rail }); corner(warn, 12); local ws = stroke(warn, Color3.fromRGB(170, 44, 54), 2); pad(warn, 16, 16, 15, 15); vlist(warn, 12)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(25, 25, 30), Color3.fromRGB(0, 0, 0)), Parent = warn })
 
@@ -5255,7 +5279,7 @@ local function buildHome(h)
 			end
 		end
 	end
-	return { header = w, letters = letters, host = split, cards = { sCard, fCard, pCard, rCard, banner, warn, cred } }
+	return { header = w, letters = letters, host = split, cards = { sCard, fCard, pCard, rCard, banner, dashboardUpdateCard, warn, cred } }
 end
 
 
@@ -8128,7 +8152,7 @@ end
 local avatar = new("ImageButton", { Name = "Avatar", Size = UDim2.fromOffset(38, 38), BackgroundColor3 = T.card, BorderSizePixel = 0, AutoButtonColor = false, Image = "rbxthumb://type=AvatarHeadShot&id=" .. LocalPlayer.UserId .. "&w=48&h=48", LayoutOrder = 0, Parent = bar })
 corner(avatar, 19); local avs = stroke(avatar, T.line, 1)
 if not SET.barAvatar then useKrulIcon(avatar) end
-avatar.MouseEnter:Connect(function() tween(avs, 0.25, { Color = T.accent }); _KR.tipShow(avatar, "Home") end)
+avatar.MouseEnter:Connect(function() tween(avs, 0.25, { Color = T.accent }); _KR.tipShow(avatar, "Dashboard") end)
 avatar.MouseLeave:Connect(function() tween(avs, 0.25, { Color = T.line }); _KR.tipHide() end)
 -- dripsync: site-launch post + red (1) badge on the brand icon, seen-state saved in settings
 do
@@ -9653,6 +9677,7 @@ IbD5i3j/AIa+lcNKlTSXuRye41ZC9/yl/WlSoXJKuAi192rOz94UqVA5BoqaP3aVKkEkOpClSpSMdXRS
 		{ title = "Loading screen options", version = "v1.1.x", body = "Added On, Off and Auto loading-screen choices, plus a lighter blue visual refresh. Off is recommended if the loading screen causes lag.", note = "The original news feed remains available separately." },
 		{ title = "DripSync improvements", version = "v1.0.0", body = "Improved installer reporting, added a cached clothing fallback, clarified Avatar Sync status, and cached fonts where supported.", note = "More improvements are planned; some features depend on Roblox, the executor and content availability." },
 	}
+	_KR._updateLogEntries = UPDATE_LOGS
 	updatesPanel = new("Frame", { Name = "UpdatesPanel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, vp.X + 40, 0.5, 0), Size = UDim2.fromOffset(1040, 700), BackgroundTransparency = 1, ZIndex = 8, Parent = homeView })
 	lbl({ Size = UDim2.new(1, 0, 0, 30), Text = "Updates & Maintenance", Font = FONTB, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = updatesPanel })
 	lbl({ Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 20), Text = "Update logs and notes from XWrath — separate from News", TextColor3 = T.txt3, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = updatesPanel })
@@ -9660,6 +9685,10 @@ IbD5i3j/AIa+lcNKlTSXuRye41ZC9/yl/WlSoXJKuAi192rOz94UqVA5BoqaP3aVKkEkOpClSpSMdXRS
 	local detail = new("ScrollingFrame", { Position = UDim2.new(0.32, 14, 0, 65), Size = UDim2.new(0.68, -14, 1, -65), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 9, Parent = updatesPanel }); vlist(detail, 12); pad(detail, 4, 12, 2, 14)
 	local cachedAsset
 	local imageTargets = setmetatable({}, {__mode = "k"})
+	_KR._registerUpdateImage = function(image)
+		imageTargets[image] = true
+		if cachedAsset then image.Image = cachedAsset end
+	end
 	local function setAvatarAsset(asset)
 		cachedAsset = asset
 		for target in pairs(imageTargets) do if target.Parent then target.Image = asset end end
@@ -9713,9 +9742,6 @@ IbD5i3j/AIa+lcNKlTSXuRye41ZC9/yl/WlSoXJKuAi192rOz94UqVA5BoqaP3aVKkEkOpClSpSMdXRS
 	end
 	show(1)
 	_KR.openUpdates = function() if _KR.goTo then _KR.goTo("updates") end end
-	local shortcut = new("TextButton", { Name = "UpdatesShortcut", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 18), Size = UDim2.fromOffset(104, 34), BackgroundColor3 = T.accentD, Text = "Updates", Font = FONTB, TextColor3 = T.txt, TextSize = 13, BorderSizePixel = 0, AutoButtonColor = true, ZIndex = 20, Parent = homeView }); corner(shortcut, 9)
-	_KR._updatesShortcut = shortcut
-	shortcut.MouseButton1Click:Connect(function() _KR.openUpdates() end)
 end
 
 local _active, _homeX = "home", nil
@@ -9739,10 +9765,10 @@ placeSideButtons = function()
 	if _active == "settings" then rightBtn.Position = UDim2.new(0, math.floor((homeView.AbsoluteSize.X + SET_W * settingsScale.Scale) / 2) + 8, 0.5, 0) end
 end
 local function updateButtons()
-	leftBtn.Visible = _active ~= "settings"; rightBtn.Visible = _active ~= "updates"
+	leftBtn.Visible = _active ~= "settings"; rightBtn.Visible = _active ~= "news" and _active ~= "updates"
 	if _active == "home" and _KR.homeLay() ~= "Dashboard" then leftBtn.Visible = false; rightBtn.Visible = false end
-	leftNm.Text = ({home = "UI Settings", news = "Home", updates = "News"})[_active] or "Home"
-	rightNm.Text = ({settings = "Home", home = "News", news = "Updates"})[_active] or "Home"
+	leftNm.Text = ({home = "UI Settings", news = "Dashboard", updates = "Dashboard"})[_active] or "Dashboard"
+	rightNm.Text = ({settings = "Dashboard", home = "News"})[_active] or "Dashboard"
 	placeSideButtons()
 end
 goTo = function(target)
@@ -9772,7 +9798,7 @@ resetSides = function()
 	settingsPanel.Position = far; newsPanel.Position = far; updatesPanel.Position = far
 	updateButtons()
 end
-leftBtn.MouseButton1Click:Connect(function() goTo(({home = "settings", news = "home", updates = "news"})[_active] or "home") end)
+leftBtn.MouseButton1Click:Connect(function() goTo(({home = "settings", news = "home", updates = "home"})[_active] or "home") end)
 rightBtn.MouseButton1Click:Connect(function() goTo(({settings = "home", home = "news", news = "updates"})[_active] or "home") end)
 _KR.goTo = goTo; _KR.updateButtons = updateButtons
 _KR.homeClickConn = UIS.InputBegan:Connect(function(io, gp)
@@ -9780,11 +9806,6 @@ _KR.homeClickConn = UIS.InputBegan:Connect(function(io, gp)
 	if io.UserInputType ~= Enum.UserInputType.MouseButton1 and io.UserInputType ~= Enum.UserInputType.Touch then return end
 	local L = _KR.HOMES[_KR.homeLay()]; if not (L and L.side) then return end
 	local p, a, z = io.Position, homeScroll.AbsolutePosition, homeScroll.AbsoluteSize
-	local ub = _KR._updatesShortcut
-	if ub and ub.Visible then
-		local ua, uz = ub.AbsolutePosition, ub.AbsoluteSize
-		if p.X >= ua.X and p.X <= ua.X + uz.X and p.Y >= ua.Y and p.Y <= ua.Y + uz.Y then return end
-	end
 	if p.X >= a.X - 8 and p.X <= a.X + z.X + 8 and p.Y >= a.Y - 8 and p.Y <= a.Y + z.Y + 8 then return end
 	_KR._homeBusy = true; task.delay(math.max(0.6, 0.9 * SPEED), function() _KR._homeBusy = false end)
 	closeHome()
