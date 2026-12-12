@@ -1,4 +1,4 @@
--- Original: V4.5.117.1115-blue | XWrath remake: v1.2.0
+-- Original: V4.5.117.1115-blue | XWrath remake: v1.2.1
 --[[	
 
 this script is not obfuscated. sharing it is covered by the non-existing terms: https://krulhub.dev/roclothes/terms
