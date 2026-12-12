@@ -85,7 +85,7 @@ pcall(function() MS = game:GetService("MaterialService") end)
 
 local _RC_VER      = "V4.5.117.1115-blue"
 local _RC_VER_DATE = "2026-11-14"
-local _RC_MOD_VER = "XWrath improvements v1.2.0"
+local _RC_MOD_VER = "XWrath improvements v1.2.1"
 
 -- ============================================================
 -- your hosts (baked in for your copies).
@@ -4787,14 +4787,14 @@ end
 
 -- Update preview is part of the dashboard, not a separate floating Home button.
 _KR.HL.updateCard = function(parent, order)
-	local item = (_KR._updateLogEntries and _KR._updateLogEntries[1]) or {version = "v1.2.0", title = "Maintenance & menu update", note = "Thanks for your patience while I work on the remake! — XWrath"}
+	local item = (_KR._updateLogEntries and _KR._updateLogEntries[1]) or {version = "v1.2.1", title = "Update logs added", note = "Thanks for checking out the update logs! — XWrath"}
 	local card = new("TextButton", { Name = "DashboardUpdateLog", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.fromRGB(28, 52, 91), BackgroundTransparency = 0.05, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 110), LayoutOrder = order or 1, ClipsDescendants = true, Parent = parent }); corner(card, 12)
 	new("UIGradient", { Rotation = 20, Color = ColorSequence.new(Color3.fromRGB(28, 52, 91), Color3.fromRGB(42, 74, 122)), Parent = card })
 	local pic = new("ImageLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(54, 82), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Crop, Parent = card }); corner(pic, 8)
 	if _KR._registerUpdateImage then _KR._registerUpdateImage(pic) end
 	lbl({ Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -86, 0, 16), Text = "UPDATE LOG  ·  " .. tostring(item.version or ""), Font = FONTB, TextColor3 = Color3.fromRGB(180, 210, 255), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
 	lbl({ Position = UDim2.fromOffset(14, 30), Size = UDim2.new(1, -86, 0, 20), Text = tostring(item.title or "Maintenance"), Font = FONTB, TextColor3 = Color3.new(1, 1, 1), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
-	lbl({ Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -86, 0, 18), Text = "Maintenance · Menu animations · Startup warning", TextColor3 = Color3.fromRGB(220, 231, 250), TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
+	lbl({ Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -86, 0, 18), Text = "Dashboard update log · View full history", TextColor3 = Color3.fromRGB(220, 231, 250), TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
 	lbl({ Position = UDim2.fromOffset(14, 74), Size = UDim2.new(1, -86, 0, 24), Text = tostring(item.note or ""), TextColor3 = Color3.fromRGB(200, 218, 245), TextSize = 11, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = card })
 	card.MouseButton1Click:Connect(function() _KR.HL.updates() end)
 	return card
@@ -4916,7 +4916,12 @@ _KR.HL.Type = function(h)
 	lbl({ Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, RichText = true, Text = "Welcome home, <b>" .. name .. "</b>", TextSize = 16, TextColor3 = T.txt2, LayoutOrder = 2, Parent = hello })
 	cards[#cards + 1] = hello
 
-	local glance = _KR.HL.hrow(left, 62, 28, 3)
+	-- Keep the log in the visible clock column, immediately under the greeting.
+	-- This is dashboard content, not an extra Home button or a News item.
+	local updateCard = _KR.HL.updateCard(left, 3)
+	cards[#cards + 1] = updateCard
+
+	local glance = _KR.HL.hrow(left, 62, 28, 4)
 	local function num(cap, i)
 		local c = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = i * 2, Parent = glance })
 		local v = lbl({ Size = UDim2.new(0, 0, 0, 36), AutomaticSize = Enum.AutomaticSize.XY, Text = "-", Font = FONTB, TextSize = 32, TextXAlignment = Enum.TextXAlignment.Left, Parent = c })
@@ -4927,7 +4932,7 @@ _KR.HL.Type = function(h)
 	L.players = num("PLAYERS", 1); L.friends = num("FRIENDS ONLINE", 2); L.up = num("IN SERVER", 3); L.runs = num("TOTAL RUNS", 4)
 	L.friends.Text = "0"; L.runs.Text = _KR.HL._rn and fmtNum(_KR.HL._rn) or "-"; L.upShort = true
 	cards[#cards + 1] = glance
-	local links = _KR.HL.hrow(left, 24, 24, 4)
+	local links = _KR.HL.hrow(left, 24, 24, 5)
 	_KR.HL.link(links, "Executor guide", _KR.HL.guide, 1, 14)
 	local chatLk = _KR.HL.link(links, "Open chat", nil, 2, 14); chatLk.MouseButton1Click:Connect(function() _KR.HL.chat() end)
 	_KR.HL.link(links, "Join Discord", _KR.HL.discord, 3, 14)
@@ -4935,7 +4940,7 @@ _KR.HL.Type = function(h)
 	_KR.HL.link(links, "UI Settings", _KR.HL.settings, 5, 14)
 	cards[#cards + 1] = links
 
-	local foot = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 5, Parent = left }); vlist(foot, 6)
+	local foot = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 6, Parent = left }); vlist(foot, 6)
 	do local r = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = foot }); pad(r, 16, 0, 0, 0)
 		local d = new("Frame", { Position = UDim2.new(0, -16, 0, 5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0, Parent = r }); corner(d, 3)
 		lbl({ Size = UDim2.new(0.9, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = _KR.HL.WARN, TextSize = 11.5, TextColor3 = T.txt3, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Parent = r }) end
@@ -4968,9 +4973,6 @@ _KR.HL.Type = function(h)
 		end
 	end
 	_KR.HL.link(nc, "All news", function() _KR.HL.news() end, 20, 13)
-	-- Put the update log directly under News in the clock-and-date layout.
-	-- nc is already animated as one card; avoid separately fading its child twice.
-	_KR.HL.updateCard(nc, 21)
 	cards[#cards + 1] = nc
 	_KR.HL.feed(L, function() return wrap.Parent ~= nil end)
 	return { header = clockB, letters = {}, host = wrap, cards = cards }
@@ -9676,7 +9678,8 @@ Ktb9R9KclljpS6w0oqrGzMcCKRggUfDb4NGrbkdKesRHSmOWR+yBbmIm0kVRklTRemywmzhUSoSqAEcQ
 wp0WmW0UveqhL/zE5P30uSOKSechdSr7oqKpU90U0ZIGvPZlgbpxgGlUtxCJY+HOCDkHwNKgds0sski/hL6U2T3vhSpUozuQ3H8B/Sn6f/kMP9ApUqFyPl8hPWe7Wf5Xpv8A+0/gaVKn
 IbD5i3j/AIa+lcNKlTSXuRye41ZC9/yl/WlSoXJKuAi192rOz94UqVA5BoqaP3aVKkEkOpClSpSMdXRSpUDWPFOFKlQMY8UjSpUDBhrlKlQPFUie6KVKkEkOpUqVKMP/2Q==]==]
 	local UPDATE_LOGS = {
-		{ title = "Maintenance & menu update", version = "v1.2.0", body = "DripSync is still in maintenance, and some bugs may remain.\n\nAdded separate opening and closing GUI animations, including experimental Tweenslop. Added this Updates page and a startup maintenance warning.\n\nThe R6 transparency guard remains experimental and may not override every game.", note = "Thanks for your patience while I work on the remake! — XWrath" },
+		{ title = "Update logs added", version = "v1.2.1", body = "Added an update log to the dashboard, separate from News. Open it to see the remake's update history and notes.\n\nDripSync is still in maintenance, and some bugs may remain.", note = "Thanks for checking out the update logs! — XWrath" },
+		{ title = "Maintenance & menu update", version = "v1.2.0", body = "DripSync is still in maintenance, and some bugs may remain.\n\nAdded separate opening and closing GUI animations, including experimental Tweenslop, and a startup maintenance warning.\n\nThe R6 transparency guard remains experimental and may not override every game.", note = "Thanks for your patience while I work on the remake! — XWrath" },
 		{ title = "Loading screen options", version = "v1.1.x", body = "Added On, Off and Auto loading-screen choices, plus a lighter blue visual refresh. Off is recommended if the loading screen causes lag.", note = "The original news feed remains available separately." },
 		{ title = "DripSync improvements", version = "v1.0.0", body = "Improved installer reporting, added a cached clothing fallback, clarified Avatar Sync status, and cached fonts where supported.", note = "More improvements are planned; some features depend on Roblox, the executor and content availability." },
 	}
