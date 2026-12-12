@@ -84,7 +84,7 @@ pcall(function() MS = game:GetService("MaterialService") end)
 
 local _RC_VER      = "V4.5.117.1115-blue"
 local _RC_VER_DATE = "2026-11-14"
-local _RC_MOD_VER = "XWrath improvements v1.1.1"
+local _RC_MOD_VER = "XWrath improvements v1.1.2"
 
 -- ============================================================
 -- your hosts (baked in for your copies).
@@ -16895,6 +16895,8 @@ function RoClothes(Player)
 
 
 	System._sessionTeardown = function()
+		local _exitR6Saved = PlayerData[Player.Name] and PlayerData[Player.Name]._r6BodyCompatSaved
+		if Function._restoreR6BodyCompat then pcall(Function._restoreR6BodyCompat) end
 		System._sessionAlive = false
 		pcall(function() if System._releaseGuiConns then System._releaseGuiConns() end end)
 		if System._lookTpConn then pcall(function() System._lookTpConn:Disconnect() end); System._lookTpConn = nil end
@@ -17097,7 +17099,10 @@ function RoClothes(Player)
 				for _, n in ipairs(_restoreNames) do
 					local p = char:FindFirstChild(n)
 					if p and p:IsA("BasePart") then
-						if n ~= "HumanoidRootPart" then p.Transparency = 0 end
+						if n ~= "HumanoidRootPart" then
+							local beforeCompat = _exitR6Saved and _exitR6Saved[p]
+							p.Transparency = beforeCompat ~= nil and beforeCompat or 0
+						end
 						p.LocalTransparencyModifier = 0
 					end
 				end
@@ -18578,7 +18583,7 @@ function RoClothes(Player)
 
 		local cData = Function.DeepClone(srcPD, {
 			CurrentPartList = true, ExecutionMaid = true, Connections = true, OldestClothings = true,
-			ConvertedPart = true, OldTransparency = true, OriginalAttachmentCFrames = true,
+			ConvertedPart = true, OldTransparency = true, OriginalAttachmentCFrames = true, _r6BodyCompatSaved = true,
 			_strippedAccessories = true, OriginalHumanoidDescription = true,
 
 			OriginalBodyColors = true,
@@ -18729,7 +18734,7 @@ function RoClothes(Player)
 			if type(srcPD) == "table" then
 				local cData = Function.DeepClone(srcPD, {
 					CurrentPartList = true, ExecutionMaid = true, Connections = true, OldestClothings = true,
-					ConvertedPart = true, OldTransparency = true, OriginalAttachmentCFrames = true,
+					ConvertedPart = true, OldTransparency = true, OriginalAttachmentCFrames = true, _r6BodyCompatSaved = true,
 					_strippedAccessories = true, OriginalHumanoidDescription = true,
 					OriginalBodyColors = true, Character = true, RealCharacter = true,
 					_naked2D = true,
@@ -29813,7 +29818,67 @@ function RoClothes(Player)
 		end
 	end
 
+	-- Compatibility for games where visually original R6 geometry follows the
+	-- source part's Transparency rather than its local transparency modifier.
+	-- Only the local player's actual direct body parts with real replacements
+	-- are eligible; no search by Workspace name or blanket descendant hiding.
+	function Function._restoreR6BodyCompat()
+		local pd = PlayerData[Player.Name]
+		local saved = pd and pd._r6BodyCompatSaved
+		if not saved then return end
+		pd._r6BodyCompatSaved = nil
+		for part, original in pairs(saved) do
+			pcall(function()
+				if part.Parent and part.Transparency == 1 then part.Transparency = original end
+			end)
+		end
+	end
+
+	function Function._r6BodyCompatAlpha(pd, part)
+		local saved = pd and pd._r6BodyCompatSaved
+		local original = saved and saved[part]
+		if original ~= nil then return original end
+		return part.Transparency
+	end
+
+	function Function._applyR6BodyCompat(pd)
+		local char = Player.Character
+		local pl = pd and pd.CurrentPartList
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not (System._sessionAlive ~= false and char and char.Parent and hum
+			and hum.RigType == Enum.HumanoidRigType.R6 and pd.Character == char
+			and pl and pl.Organ and pl.ParentTransparency and pl.OriginalTransparency) then return end
+		local saved = pd._r6BodyCompatSaved or {}
+		pd._r6BodyCompatSaved = saved
+		for _, entry in ipairs({
+			{"Torso", "TorsoType"}, {"Left Arm", "ArmType"}, {"Right Arm", "ArmType"},
+			{"Left Leg", "LegsType"}, {"Right Leg", "LegsType"},
+		}) do
+			local name, field = entry[1], entry[2]
+			local real, replacement = char:FindFirstChild(name), pl.Organ[name]
+			local oldProperty = real and pl.ParentTransparency[real]
+			if type(pd[field]) == "number" and pd[field] > 0 and real and real:IsA("BasePart") and real.Parent == char
+				and replacement and replacement ~= real and replacement:IsA("BasePart") and replacement.Parent
+				and not (oldProperty and oldProperty.T == 0) then
+				local original = pl.OriginalTransparency[real]
+				if original == nil then original = real.Transparency end
+				if saved[real] == nil then saved[real] = original end
+				if pl.OriginalTransparency[real] == nil then pl.OriginalTransparency[real] = saved[real] end
+				pl.ParentTransparency[real] = {D = saved[real], T = 1, _r6Compat = true}
+			end
+		end
+	end
+
+	System.GlobalMaid:Give(Player.CharacterRemoving:Connect(function(character)
+		local pd = PlayerData[Player.Name]
+		if pd and pd.Character == character then Function._restoreR6BodyCompat() end
+	end))
+
 	function Function.CharacterReset(PlayerName,NPCClear)
+		if PlayerName == Player.Name or PlayerName == Player
+			or (PlayerName == nil and GUIObject.PlayerExecute.Text == "Self") then
+			Function._restoreR6BodyCompat()
+		end
 
 		do
 			local _name = (typeof(PlayerName) == "Instance") and PlayerName.Name or PlayerName
@@ -31313,7 +31378,13 @@ function RoClothes(Player)
 					end)
 				else
 					pcall(Function._swapFlush, DataDetail)
-					if completion.ok then DataDetail._ceRetried = nil; pcall(Function._dedupeOrphans, DataDetail) end
+					if completion.ok then
+						DataDetail._ceRetried = nil
+						pcall(Function._dedupeOrphans, DataDetail)
+						if Data == Player.Name and not DataDetail.IsClone then
+							pcall(Function._applyR6BodyCompat, DataDetail)
+						end
+					end
 				end
 			end
 			if Data ~= "_rc_bundle_preview" then System._realBuilds = math.max(0, (System._realBuilds or 1) - 1); System._realBuildEnd = os.clock() end
@@ -50508,6 +50579,8 @@ table.insert(AllConnect, RS.RenderStepped:Connect(function(dt)
 					if DataList.RealtimeBodyTransparency == true and not Property.FPOnly then
 						local actualBase = Base
 						if actualBase then
+							-- The compatibility hide must not make replacement meshes disappear.
+							local baseAlpha = Function._r6BodyCompatAlpha(DataList, actualBase)
 
 
 							if Property.transparencyConn and Property._connectedBase ~= actualBase then
@@ -50524,20 +50597,20 @@ table.insert(AllConnect, RS.RenderStepped:Connect(function(dt)
 							if Property.transparencyDirty then
 								Property.transparencyDirty = false
 								local updated = false
-								if actualBase.Transparency ~= DataList.OldTransparency[actualBase] then
-									Function._setIf(Part, "Transparency", math.clamp(actualBase.Transparency,Part:GetAttribute("MaxTransparencyRC") or -math.huge,math.huge))
+								if baseAlpha ~= DataList.OldTransparency[actualBase] then
+									Function._setIf(Part, "Transparency", math.clamp(baseAlpha,Part:GetAttribute("MaxTransparencyRC") or -math.huge,math.huge))
 									updated = true
 								end
 								if Part.Transparency ~= Part:GetAttribute("MaxTransparencyRC") and
-									(Part.Transparency ~= actualBase.Transparency or Part.Transparency == actualBase.Transparency and updated == false and Part:GetAttribute("maxDeterminedRC") == false) then
+									(Part.Transparency ~= baseAlpha or Part.Transparency == baseAlpha and updated == false and Part:GetAttribute("maxDeterminedRC") == false) then
 									Part:SetAttribute("maxDeterminedRC",false)
 									Part:SetAttribute("MaxTransparencyRC",Part.Transparency)
 								elseif Part.Transparency ~= Part:GetAttribute("MaxTransparencyRC") and
-									Part.Transparency == actualBase.Transparency and updated == true then
+									Part.Transparency == baseAlpha and updated == true then
 									Part:SetAttribute("maxDeterminedRC",true)
 								end
-								Function._setIf(Part, "Transparency", math.clamp(actualBase.Transparency,Part:GetAttribute("MaxTransparencyRC") or -math.huge,math.huge))
-								if Part.Transparency == actualBase.Transparency then
+								Function._setIf(Part, "Transparency", math.clamp(baseAlpha,Part:GetAttribute("MaxTransparencyRC") or -math.huge,math.huge))
+								if Part.Transparency == baseAlpha then
 									Part:SetAttribute("maxDeterminedRC",true)
 								end
 							end
@@ -50613,7 +50686,7 @@ table.insert(AllConnect, RS.RenderStepped:Connect(function(dt)
 
 					if DataList.RealtimeBodyTransparency == true and not _RC_pendingFadeTweens[Part] then
 						local alpha = Part:GetAttribute("_RC_HPHidden") and 1
-							or math.max(Base.Transparency, Part:GetAttribute("_RC_HPBaseTransparency") or 0)
+							or math.max(Function._r6BodyCompatAlpha(DataList, Base), Part:GetAttribute("_RC_HPBaseTransparency") or 0)
 						if Part.Transparency ~= alpha then Part.Transparency = alpha end
 					end
 					if PlayerName == lP.Name then
@@ -51023,8 +51096,11 @@ table.insert(AllConnect, RS.RenderStepped:Connect(function(dt)
 					local T = Property.T
 
 					if T then
-						PlayerData[PlayerName].OldTransparency[Part] = Part.Transparency
-						if PlayerData[PlayerName].RealtimeBodyTransparency == true then
+						PlayerData[PlayerName].OldTransparency[Part] = Function._r6BodyCompatAlpha(DataList, Part)
+						if Property._r6Compat then
+							Function._setIf(Part, "Transparency", T)
+							Function._setIf(Part, "LocalTransparencyModifier", T)
+						elseif PlayerData[PlayerName].RealtimeBodyTransparency == true then
 							Function._setIf(Part, "LocalTransparencyModifier", T)
 						else
 							if not PlayerData[PlayerName].CurrentPartList.OriginalTransparency[Part] then
@@ -51480,7 +51556,7 @@ table.insert(AllConnect, RS.RenderStepped:Connect(function(dt)
 							local cDataTable = Function.DeepClone(PlayerData[SelectPlayer], {
 								CurrentPartList = true, ExecutionMaid = true, Connections = true,
 								OldestClothings = true, ConvertedPart = true, OldTransparency = true,
-								OriginalAttachmentCFrames = true,
+								OriginalAttachmentCFrames = true, _r6BodyCompatSaved = true,
 
 								_strippedAccessories = true,
 
@@ -51534,7 +51610,7 @@ table.insert(AllConnect, RS.RenderStepped:Connect(function(dt)
 								local _cloned = Function.DeepClone(_srcPD, {
 									CurrentPartList = true, ExecutionMaid = true, Connections = true,
 									OldestClothings = true, ConvertedPart = true, OldTransparency = true,
-									OriginalAttachmentCFrames = true,
+									OriginalAttachmentCFrames = true, _r6BodyCompatSaved = true,
 									_strippedAccessories = true,
 									OriginalHumanoidDescription = true,
 								})
