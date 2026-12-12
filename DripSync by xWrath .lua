@@ -84,7 +84,7 @@ pcall(function() MS = game:GetService("MaterialService") end)
 
 local _RC_VER      = "V4.5.117.1115-blue"
 local _RC_VER_DATE = "2026-11-14"
-local _RC_MOD_VER = "XWrath improvements v1.1.0"
+local _RC_MOD_VER = "XWrath improvements v1.1.1"
 
 -- ============================================================
 -- your hosts (baked in for your copies).
@@ -6890,7 +6890,7 @@ function PAGES.settings(h)
 			SET.loadingScreen = choice
 			pcall(_KR.saveCfg)
 		end)
-		UI.hint(ol, "On: show the intro. Off: skip it. Auto: show it when first-run content installation is needed. Applies on next launch.", 0.1)
+		UI.hint(ol, "On: show the intro. Off: skip it. Auto: show it when first-run content installation is needed. Applies on next launch.\nOff: Recommended for Lag/Low-End-Mobile/Bad PC.", 0.1)
 	end
 	UI.toggle(ol, "Close UI on start", (System and System.getLoadup and System.getLoadup("Closed")) and true or false, 1, function(st) if System and System.setLoadupClosed then System.setLoadupClosed(st) end; _save() end)
 	UI.toggle(ol, "Execute on start", (System and System.getLoadup and System.getLoadup("Execute")) and true or false, 2, function(st) if System and System.setLoadupExecute then System.setLoadupExecute(st) end; _save() end)
@@ -12389,8 +12389,24 @@ A.playIntro = function(previewDownload)
 	local ov = new("ScreenGui", { Name = "RoClothesIntro", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 2000, Parent = PlayerGui })
 	GUIObject.IntroScreen = ov
 	local dim = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1, Parent = ov })
+	-- Static, lightweight backdrop: no extra render-step loops or remote images.
+	local backdrop = new("Frame", { Name = "MidnightBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.06, BorderSizePixel = 0, ZIndex = 1, Parent = dim })
+	new("UIGradient", { Rotation = 25, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(6, 11, 25)),
+		ColorSequenceKeypoint.new(0.48, Color3.fromRGB(17, 29, 60)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 8, 26)),
+	}), Parent = backdrop })
+	local glow = new("Frame", { Name = "BlueAtmosphere", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.43), Size = UDim2.fromScale(0.68, 0.88), BackgroundColor3 = Color3.fromRGB(54, 93, 180), BackgroundTransparency = 0.91, BorderSizePixel = 0, ZIndex = 1, Parent = dim })
+	new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = glow })
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.15), NumberSequenceKeypoint.new(1, 1),
+	}), Parent = glow })
 	local content = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(DW, DH), BackgroundTransparency = 1, ZIndex = 2, Parent = dim })
 	local introScale = new("UIScale", { Scale = 1, Parent = content })
+	local tip = new("Frame", { Name = "LoadingRecommendation", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(0.94, 0, 0, 42), BackgroundColor3 = Color3.fromRGB(16, 27, 48), BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 40, Parent = ov })
+	new("UICorner", { CornerRadius = UDim.new(0, 12), Parent = tip })
+	new("UIStroke", { Color = Color3.fromRGB(95, 151, 221), Transparency = 0.68, Thickness = 1, Parent = tip })
+	lbl({ Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = "Loading Screen: Off — Recommended for Lag/Low-End-Mobile/Bad PC  •  Settings → Startup & Execute", TextColor3 = Color3.fromRGB(199, 218, 247), TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 41, Parent = tip })
 	local AV, altScale
 	local function fitIntro()
 		local cam = workspace.CurrentCamera
