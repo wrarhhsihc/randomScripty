@@ -84,7 +84,7 @@ pcall(function() MS = game:GetService("MaterialService") end)
 
 local _RC_VER      = "V4.5.117.1115-blue"
 local _RC_VER_DATE = "2026-11-14"
-local _RC_MOD_VER = "XWrath improvements v1.1.3"
+local _RC_MOD_VER = "XWrath improvements v1.2.0"
 
 -- ============================================================
 -- your hosts (baked in for your copies).
@@ -2342,6 +2342,7 @@ local SET = {
 	privacy = false, hideName = false, hideLocation = true, blurAvatar = false,
 	keepTeleport = true,
 	loadingScreen = "Auto",
+	menuOpenAnimation = "Smooth", menuCloseAnimation = "Smooth",
 	headCam = true, headCamSens = 100,
 	photoFilter = "None",
 	worldLook = "None", worldOverlay = "None", worldTweaks = {},
@@ -2819,13 +2820,18 @@ end
 
 
 
-local toastHost = new("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(280, 500), BackgroundTransparency = 1, Parent = screen })
+-- Notifications have their own ScreenGui and never participate in the menu toggle.
+_KR.toastScreen = new("ScreenGui", { Name = "RoClothesNotifications", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true, DisplayOrder = 1100, Parent = PlayerGui })
+GUIObject.ToastScreen = _KR.toastScreen
+local toastHost = new("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(280, 500), BackgroundTransparency = 1, Parent = _KR.toastScreen })
 new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Top, HorizontalAlignment = Enum.HorizontalAlignment.Right, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = toastHost })
 local _toasts = {}
 local function _toastDismiss(card)
 	local slot = card and card.Parent
 	if not (slot and slot.Parent) or slot:GetAttribute("rcLeaving") then return end
 	slot:SetAttribute("rcLeaving", true)
+	-- Dismissal fades notifications; the GUI toggle never animates this layer.
+	pcall(function() tween(card, 0.24, { BackgroundTransparency = 1 }); cascadeOut(card, 0.24) end)
 	_KR.spring(card, "Position", UDim2.new(1.15, 0, 0, 0), 2.6, 1)
 
 	task.delay(0.3 * SPEED, function()
@@ -2845,8 +2851,8 @@ local function _toastGlyph(parent, kind, col)
 	elseif kind == "warn" then bar(0, -2, 2, 6); bar(0, 4.5, 2, 2)
 	else bar(0, -4.5, 2, 2); bar(0, 1.5, 2, 6) end
 end
-local function toast(title, desc, kind, silent)
-	if SET.notify == false then return end
+local function toast(title, desc, kind, silent, force)
+	if SET.notify == false and not force then return end
 	title = title or ""; kind = kind or "info"
 	local col = ({ ok = T.good, err = T.bad, warn = T.warn, info = T.accent })[kind] or T.accent
 	local dwell = ((kind == "err" or kind == "warn") and 6 or 3.2) * math.clamp((SET.toastTime or 100) / 100, 0.5, 3)
@@ -4568,6 +4574,7 @@ _KR.HL.chat = function(setText)
 end
 _KR.HL.settings = function() if _KR.goTo then _KR.goTo("settings") end end
 _KR.HL.news = function(i) if _KR.openNews then _KR.openNews(i) end end
+_KR.HL.updates = function() if _KR.openUpdates then _KR.openUpdates() end end
 _KR.HL.tab = function(id) if _KR.openTabId then _KR.openTabId(id) end end
 _KR.HL.newsList = function() return _KR.newsItems or {} end
 _KR.HL.catCol = function(c) return (_KR.newsCat and _KR.newsCat(c)) or T.accent end
@@ -4654,6 +4661,7 @@ _KR.HL.launchers = function()
 	end
 	out[#out + 1] = { "UI Settings", Color3.fromRGB(255, 255, 255), function(z) return _KR.HL.glyph("uiset", z) end, _KR.HL.settings }
 	out[#out + 1] = { "News", Color3.fromRGB(79, 125, 224), function(z) return _KR.HL.glyph("news", z) end, function() _KR.HL.news() end }
+	out[#out + 1] = { "Updates", Color3.fromRGB(96, 150, 240), function(z) return _KR.HL.glyph("news", z) end, _KR.HL.updates }
 	out[#out + 1] = { "Guide", Color3.fromRGB(138, 99, 210), function(z) return _KR.HL.glyph("guide", z) end, _KR.HL.guide }
 	out[#out + 1] = { "Chat", Color3.fromRGB(124, 92, 214), function(z) return _KR.HL.glyph("chat", z) end, function() _KR.HL.chat() end }
 	out[#out + 1] = { "Discord", Color3.fromRGB(88, 101, 242), function(z) return _KR.HL.glyph("discord", z) end, _KR.HL.discord }
@@ -6927,6 +6935,17 @@ function PAGES.settings(h)
 	UI.toggle(gn, "Share my clones", SET.cloneShare ~= false, 4, function(st) SET.cloneShare = st; pcall(_KR.saveCfg) end)
 	UI.toggle(gn, "Show others' clones", SET.cloneShow ~= false, 5, function(st) SET.cloneShow = st; pcall(_KR.saveCfg) end)
 	UI.cyc(gn, "Max clones shown", { 1, 3, 5, 8, 10, 15, 20, 30 }, 6, function(v) SET.cloneMax = v; pcall(_KR.saveCfg) end, SET.cloneMax or 5)
+	local animations = tile(R, "Menu animations", 0)
+	do
+		local choices = { "Smooth", "Tweenslop", "Instant" }
+		local function valid(v) return (v == "Smooth" or v == "Tweenslop" or v == "Instant") and v or "Smooth" end
+		S[_curPage .. "\1d:Opening animation"] = valid(SET.menuOpenAnimation)
+		S[_curPage .. "\1d:Closing animation"] = valid(SET.menuCloseAnimation)
+		UI.dropdown(animations, "Opening animation", choices, 1, function(v) SET.menuOpenAnimation = valid(v); pcall(_KR.saveCfg) end)
+		UI.dropdown(animations, "Closing animation", choices, 2, function(v) SET.menuCloseAnimation = valid(v); pcall(_KR.saveCfg) end)
+		UI.hint(animations, "Warning: if you select tweenslop, it might not work", 3)
+		UI.hint(animations, "These control the GUI keybind. Notifications stay visible.", 4)
+	end
 	local kb = tile(R, "Keybinds", 1)
 
 	local function _kbSet(engName) return function(k)
@@ -7511,7 +7530,7 @@ UI.openDropdown = function(title, options, current, onChoose, onClose, root, ric
 	UI._dropTok = (UI._dropTok or 0) + 1
 	if _dCloseCb then local cb = _dCloseCb; _dCloseCb = nil; pcall(cb) end
 	_dTitle.Text = tostring(title or "Select")
-	if title == "Loading Screen" then _dScroll.CanvasPosition = Vector2.new(0, 0) end
+	if title == "Loading Screen" or title == "Opening animation" or title == "Closing animation" then _dScroll.CanvasPosition = Vector2.new(0, 0) end
 	for _, c in ipairs(_dScroll:GetChildren()) do if c:IsA("TextButton") or c.Name == "RichGrid" then c:Destroy() end end
 	if rich and rich.items then
 		local stl = SET.barStyle or "Dock"; local rad = (stl == "Taskbar") and 4 or ((stl == "Minimal") and 14 or 10)
@@ -9484,9 +9503,223 @@ local function edgeBtn(isL)
 end
 local leftBtn, leftNm = edgeBtn(true)
 local rightBtn, rightNm = edgeBtn(false)
+-- XWrath: edit these local entries to post your own notes and update logs.
+-- News remains a separate feed and is not modified by these entries.
+local updatesPanel
+do
+	local avatarBytes = [==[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]==]
+	local UPDATE_LOGS = {
+		{ title = "Maintenance & menu update", version = "v1.2.0", body = "DripSync is still in maintenance, and some bugs may remain.\n\nAdded separate opening and closing GUI animations, including experimental Tweenslop. Added this Updates page and a startup maintenance warning.\n\nThe R6 transparency guard remains experimental and may not override every game.", note = "Thanks for your patience while I work on the remake! — XWrath" },
+		{ title = "Loading screen options", version = "v1.1.x", body = "Added On, Off and Auto loading-screen choices, plus a lighter blue visual refresh. Off is recommended if the loading screen causes lag.", note = "The original news feed remains available separately." },
+		{ title = "DripSync improvements", version = "v1.0.0", body = "Improved installer reporting, added a cached clothing fallback, clarified Avatar Sync status, and cached fonts where supported.", note = "More improvements are planned; some features depend on Roblox, the executor and content availability." },
+	}
+	updatesPanel = new("Frame", { Name = "UpdatesPanel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, vp.X + 40, 0.5, 0), Size = UDim2.fromOffset(1040, 700), BackgroundTransparency = 1, ZIndex = 8, Parent = homeView })
+	lbl({ Size = UDim2.new(1, 0, 0, 30), Text = "Updates & Maintenance", Font = FONTB, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = updatesPanel })
+	lbl({ Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 20), Text = "Update logs and notes from XWrath — separate from News", TextColor3 = T.txt3, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = updatesPanel })
+	local list = new("ScrollingFrame", { Position = UDim2.fromOffset(0, 65), Size = UDim2.new(0.32, -10, 1, -65), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 9, Parent = updatesPanel }); vlist(list, 8); pad(list, 2, 8, 2, 8)
+	local detail = new("ScrollingFrame", { Position = UDim2.new(0.32, 14, 0, 65), Size = UDim2.new(0.68, -14, 1, -65), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 9, Parent = updatesPanel }); vlist(detail, 12); pad(detail, 4, 12, 2, 14)
+	local cachedAsset
+	local imageTargets = setmetatable({}, {__mode = "k"})
+	local function setAvatarAsset(asset)
+		cachedAsset = asset
+		for target in pairs(imageTargets) do if target.Parent then target.Image = asset end end
+	end
+	task.spawn(function()
+		-- The screenshot is bundled; no new web request or external hosting is required.
+		local wf, ga = writefile, getcustomasset or getsynasset
+		if type(wf) ~= "function" or type(ga) ~= "function" then return end
+		local path = "RClothesContent/images/dripsync-xwrath-avatar-v1.jpg"
+		pcall(function()
+			if makefolder then pcall(makefolder, "RClothesContent"); pcall(makefolder, "RClothesContent/images") end
+			local has = false; if isfile then local ok, v = pcall(isfile, path); has = ok and v end
+			if not has then
+				local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+				local lookup = {}; for i = 1, #alphabet do lookup[alphabet:sub(i,i)] = i - 1 end
+				local b = avatarBytes:gsub("%s", ""); local out = table.create(math.ceil(#b / 4))
+				for i = 1, #b, 4 do
+					local a, c, d, e = lookup[b:sub(i,i)], lookup[b:sub(i+1,i+1)], lookup[b:sub(i+2,i+2)], lookup[b:sub(i+3,i+3)]
+					if not a or not c then break end
+					local n = a * 262144 + c * 4096 + (d or 0) * 64 + (e or 0)
+					local x, y, z = math.floor(n / 65536) % 256, math.floor(n / 256) % 256, n % 256
+					if d and e then out[#out+1] = string.char(x,y,z) elseif d then out[#out+1] = string.char(x,y) else out[#out+1] = string.char(x) end
+				end
+				wf(path, table.concat(out))
+			end
+			local asset = ga(path); if type(asset) == "string" and asset ~= "" then setAvatarAsset(asset) end
+		end)
+	end)
+	local rows = {}
+	local function show(index)
+		local item = UPDATE_LOGS[index]; if not item then return end
+		for _, ch in ipairs(detail:GetChildren()) do if not (ch:IsA("UIListLayout") or ch:IsA("UIPadding")) then ch:Destroy() end end
+		detail.CanvasPosition = Vector2.new(0, 0)
+		for i, row in ipairs(rows) do row.BackgroundTransparency = i == index and 0.05 or 0.45 end
+		local hero = new("Frame", { Size = UDim2.new(1, 0, 0, 180), BackgroundColor3 = Color3.fromRGB(24, 48, 89), BorderSizePixel = 0, ClipsDescendants = true, LayoutOrder = 1, ZIndex = 9, Parent = detail }); corner(hero, 12)
+		new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(23, 44, 84), Color3.fromRGB(53, 102, 172)), Rotation = 20, Parent = hero })
+		local portrait = new("ImageLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(100, 156), BackgroundTransparency = 1, Image = cachedAsset or "", ScaleType = Enum.ScaleType.Crop, ZIndex = 10, Parent = hero }); corner(portrait, 10); imageTargets[portrait] = true
+		lbl({ Position = UDim2.fromOffset(20, 22), Size = UDim2.new(1, -145, 0, 22), Text = "DRIPSYNC  /  UPDATE LOG", Font = FONTB, TextColor3 = Color3.fromRGB(180, 210, 255), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10, Parent = hero })
+		lbl({ Position = UDim2.fromOffset(20, 56), Size = UDim2.new(1, -145, 0, 62), Text = item.title, Font = FONTB, TextColor3 = Color3.new(1, 1, 1), TextWrapped = true, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10, Parent = hero })
+		lbl({ Position = UDim2.fromOffset(20, 134), Size = UDim2.new(1, -145, 0, 20), Text = item.version .. "  ·  XWrath remake", Font = FONTB, TextColor3 = Color3.fromRGB(210, 225, 255), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10, Parent = hero })
+		lbl({ Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = item.body, TextColor3 = T.txt, TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 9, Parent = detail })
+		local note = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = T.card, BorderSizePixel = 0, LayoutOrder = 3, ZIndex = 9, Parent = detail }); corner(note, 10); pad(note, 14, 14, 12, 12); vlist(note, 7)
+		lbl({ Size = UDim2.new(1, 0, 0, 18), Text = "NOTE FROM XWRATH", Font = FONTB, TextColor3 = T.accent, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, ZIndex = 10, Parent = note })
+		lbl({ Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = item.note, TextColor3 = T.txt2, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 10, Parent = note })
+	end
+	for i, item in ipairs(UPDATE_LOGS) do
+		local row = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 66), BackgroundColor3 = T.card, BorderSizePixel = 0, LayoutOrder = i, ZIndex = 9, Parent = list }); corner(row, 9); rows[i] = row
+		lbl({ Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -24, 0, 18), Text = item.version .. "  ·  UPDATE", Font = FONTB, TextSize = 11, TextColor3 = T.accent, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10, Parent = row })
+		lbl({ Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 0, 24), Text = item.title, Font = FONTB, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 10, Parent = row })
+		row.MouseButton1Click:Connect(function() show(i) end)
+	end
+	show(1)
+	_KR.openUpdates = function() if _KR.goTo then _KR.goTo("updates") end end
+	local shortcut = new("TextButton", { Name = "UpdatesShortcut", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 18), Size = UDim2.fromOffset(104, 34), BackgroundColor3 = T.accentD, Text = "Updates", Font = FONTB, TextColor3 = T.txt, TextSize = 13, BorderSizePixel = 0, AutoButtonColor = true, ZIndex = 20, Parent = homeView }); corner(shortcut, 9)
+	_KR._updatesShortcut = shortcut
+	shortcut.MouseButton1Click:Connect(function() _KR.openUpdates() end)
+end
+
 local _active, _homeX = "home", nil
-local ORDER = { settings = 0, home = 1, news = 2 }
-local function viewOf(n) return n == "home" and homeScroll or (n == "settings" and settingsPanel or newsPanel) end
+local ORDER = { settings = 0, home = 1, news = 2, updates = 3 }
+local function viewOf(n) return n == "home" and homeScroll or (n == "settings" and settingsPanel or (n == "news" and newsPanel or updatesPanel)) end
 local function centerP(n) return n == "home" and (_homeX or homeScroll.Position) or UDim2.new(0.5, 0, 0.5, 0) end
 placeSideButtons = function()
 	local px = (_homeX or homeScroll.Position).X.Offset
@@ -9505,10 +9738,10 @@ placeSideButtons = function()
 	if _active == "settings" then rightBtn.Position = UDim2.new(0, math.floor((homeView.AbsoluteSize.X + SET_W * settingsScale.Scale) / 2) + 8, 0.5, 0) end
 end
 local function updateButtons()
-	leftBtn.Visible = _active ~= "settings"; rightBtn.Visible = _active ~= "news"
+	leftBtn.Visible = _active ~= "settings"; rightBtn.Visible = _active ~= "updates"
 	if _active == "home" and _KR.homeLay() ~= "Dashboard" then leftBtn.Visible = false; rightBtn.Visible = false end
-	leftNm.Text = _active == "home" and "UI Settings" or "Home"
-	rightNm.Text = _active == "home" and "News" or "Home"
+	leftNm.Text = ({home = "UI Settings", news = "Home", updates = "News"})[_active] or "Home"
+	rightNm.Text = ({settings = "Home", home = "News", news = "Updates"})[_active] or "Home"
 	placeSideButtons()
 end
 goTo = function(target)
@@ -9535,17 +9768,22 @@ end
 resetSides = function()
 	_active = "home"; _homeX = nil
 	local far = UDim2.new(0.5, ((workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X) or vp.X) + 40, 0.5, 0)
-	settingsPanel.Position = far; newsPanel.Position = far
+	settingsPanel.Position = far; newsPanel.Position = far; updatesPanel.Position = far
 	updateButtons()
 end
-leftBtn.MouseButton1Click:Connect(function() goTo(_active == "home" and "settings" or "home") end)
-rightBtn.MouseButton1Click:Connect(function() goTo(_active == "home" and "news" or "home") end)
+leftBtn.MouseButton1Click:Connect(function() goTo(({home = "settings", news = "home", updates = "news"})[_active] or "home") end)
+rightBtn.MouseButton1Click:Connect(function() goTo(({settings = "home", home = "news", news = "updates"})[_active] or "home") end)
 _KR.goTo = goTo; _KR.updateButtons = updateButtons
 _KR.homeClickConn = UIS.InputBegan:Connect(function(io, gp)
 	if gp or not homeOpen or _active ~= "home" or _KR._homeBusy then return end
 	if io.UserInputType ~= Enum.UserInputType.MouseButton1 and io.UserInputType ~= Enum.UserInputType.Touch then return end
 	local L = _KR.HOMES[_KR.homeLay()]; if not (L and L.side) then return end
 	local p, a, z = io.Position, homeScroll.AbsolutePosition, homeScroll.AbsoluteSize
+	local ub = _KR._updatesShortcut
+	if ub and ub.Visible then
+		local ua, uz = ub.AbsolutePosition, ub.AbsoluteSize
+		if p.X >= ua.X and p.X <= ua.X + uz.X and p.Y >= ua.Y and p.Y <= ua.Y + uz.Y then return end
+	end
 	if p.X >= a.X - 8 and p.X <= a.X + z.X + 8 and p.Y >= a.Y - 8 and p.Y <= a.Y + z.Y + 8 then return end
 	_KR._homeBusy = true; task.delay(math.max(0.6, 0.9 * SPEED), function() _KR._homeBusy = false end)
 	closeHome()
@@ -9839,7 +10077,7 @@ openHome = function()
 	if doCards then for _, e in ipairs(anim.letters) do e.lbl.TextTransparency = 1 end end
 	if resetSides then resetSides() end
 	homeView.Visible = true; homeView.BackgroundTransparency = 1
-	fitSide(newsPanel)
+	fitSide(newsPanel); fitSide(updatesPanel)
 	A.applyBackdrop()
 	if SET.glow and motion then startGlow() end
 	if SET.wave and motion then startWave(anim.letters) end
@@ -9881,7 +10119,8 @@ closeHome = function()
 	end
 	clearPreview()
 	if _active == "settings" then tween(settingsPanel, 0.4, { Position = UDim2.new(0.5, 0, 1.5, 0) }, QUINT)
-	elseif _active == "news" then tween(newsPanel, 0.4, { Position = UDim2.new(0.5, 0, 1.5, 0) }, QUINT) end
+	elseif _active == "news" then tween(newsPanel, 0.4, { Position = UDim2.new(0.5, 0, 1.5, 0) }, QUINT)
+	elseif _active == "updates" then tween(updatesPanel, 0.4, { Position = UDim2.new(0.5, 0, 1.5, 0) }, QUINT) end
 	leftBtn.Visible = false; rightBtn.Visible = false
 	tween(homeView, 0.4, { BackgroundTransparency = 1 })
 	if _KR.homeBlur then tween(_KR.homeBlur, 0.4, { Size = 0 }) end
@@ -10984,13 +11223,13 @@ _KR.uiRescale = function()
 		if type(fl) == "number" and math.abs(d.Scale - math.max(old, fl)) < 1e-4 then d.Scale = math.max(ns, fl) end
 	end end
 	pcall(A.applyBarSize)
-	pcall(fitSettings); if newsPanel then pcall(fitSide, newsPanel) end
+	pcall(fitSettings); if newsPanel then pcall(fitSide, newsPanel) end; if updatesPanel then pcall(fitSide, updatesPanel) end
 	if _KR.replacePanel then pcall(_KR.replacePanel) end
 	if SET.multiPanel and MP.relayout then pcall(MP.relayout, false) end
 	if A.applyToast then pcall(A.applyToast) end
 
 	pcall(function()
-		for _, n in ipairs({ "settings", "news" }) do
+		for _, n in ipairs({ "settings", "news", "updates" }) do
 			if _active ~= n then local side = (ORDER[n] < ORDER[_active]) and -1 or 1; viewOf(n).Position = UDim2.new(0.5, side * (vp.X + 40), 0.5, 0) end
 		end
 	end)
@@ -12366,6 +12605,10 @@ A.playIntro = function(previewDownload)
 		end
 		task.delay(0.5, function() pcall(function() _KR.chev.Visible = true end) end)
 
+			if not _KR._maintenanceShown then
+				_KR._maintenanceShown = true
+				task.delay(0.7, function() if _KR.toastScreen and _KR.toastScreen.Parent then toast("Maintenance", "This Script is still in Maintenance, except some bugs!", "warn", nil, true) end end)
+			end
 			task.delay(1.1, function() toast("Welcome to RoClothes:DripSync", "Your SmartBar is ready - tap a tab to start, or your avatar for Home.", "ok") end)
 	end
 
@@ -13413,6 +13656,97 @@ end
 			_KR._hkWas = nil
 		end
 	end)
+
+
+	-- Menu-only transitions. Notifications are in a separate ScreenGui.
+	do
+		local busy, queued = false, false
+		local function roots()
+			local result = { screen, homeScreen, panelScreen, MP.screen }
+			for _, g in ipairs(screen.Parent and screen.Parent:GetChildren() or {}) do
+				if g:IsA("ScreenGui") and _KR.HK_DIALOGS[g.Name] and g.Enabled then result[#result + 1] = g end
+			end
+			return result
+		end
+		local function transition(opening, style, done)
+			if SET.reduceMotion or style == "Instant" then done(); return end
+			local all, made = roots(), {}
+			local camera = workspace.CurrentCamera
+			local vpSize = (camera and camera.ViewportSize) or Vector2.new(1280, 720)
+			for _, sg in ipairs(all) do
+				if sg and sg.Parent and sg.Enabled then
+					for _, child in ipairs(sg:GetChildren()) do
+						if child:IsA("GuiObject") and child.Visible and child.AbsoluteSize.X > 0 and child.AbsoluteSize.Y > 0 then
+							local tempWrap, tempScale, createdScale
+							local ok, item = pcall(function()
+								local old = child.Position
+								local center = child.AbsolutePosition + child.AbsoluteSize / 2
+								local dx, dy = center.X - vpSize.X / 2, center.Y - vpSize.Y / 2
+								local dir = (math.abs(dx) > math.abs(dy)) and Vector2.new(dx < 0 and -1 or 1, 0) or Vector2.new(0, dy < 0 and -1 or 1)
+								tempWrap = new("CanvasGroup", { Name = "RCMenuTransition", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = child.ZIndex, Parent = sg })
+								tempScale = child:FindFirstChildOfClass("UIScale")
+								if not tempScale then tempScale = new("UIScale", { Scale = 1, Parent = child }); createdScale = true end
+								local baseScale = tempScale.Scale
+								child.Parent = tempWrap
+								return { child = child, parent = sg, wrapper = tempWrap, scale = tempScale, createdScale = createdScale, baseScale = baseScale, pos = old, rot = child.Rotation, dir = dir }
+							end)
+							if ok and item then made[#made + 1] = item
+							else pcall(function() if tempWrap and child.Parent == tempWrap then child.Parent = sg end; if tempScale and createdScale then tempScale:Destroy() end; if tempWrap then tempWrap:Destroy() end end) end
+						end
+					end
+				end
+			end
+			local maxTime = style == "Tweenslop" and 0.75 or 0.42
+			for i, item in ipairs(made) do
+				local slop = style == "Tweenslop"
+				local delayTime = slop and ((i * 37) % 5) * 0.045 or 0
+				local dur = slop and (0.29 + ((i * 17) % 4) * 0.045) or 0.36
+				local dx, dy = item.dir.X * (slop and 100 or 58), item.dir.Y * (slop and 100 or 58)
+				if slop then dx += ((i % 3) - 1) * 22; dy += (((i * 3) % 5) - 2) * 12 end
+				local off = item.pos + UDim2.fromOffset(dx, dy)
+				local tilt = slop and ((i % 2 == 0) and 5 or -5) or 0
+				if opening then item.wrapper.GroupTransparency = 1; item.child.Position = off; item.child.Rotation = item.rot + tilt; item.scale.Scale = item.baseScale * 0.84 end
+				task.delay(delayTime, function()
+					if not (item.child.Parent == item.wrapper and item.wrapper.Parent) then return end
+					local easing = slop and ((i % 2 == 0) and Enum.EasingStyle.Back or Enum.EasingStyle.Quad) or Enum.EasingStyle.Quint
+					local ti = TweenInfo.new(dur, easing, opening and Enum.EasingDirection.Out or Enum.EasingDirection.In)
+					pcall(function()
+						TweenService:Create(item.child, ti, {Position = opening and item.pos or off, Rotation = opening and item.rot or (item.rot + tilt)}):Play()
+						TweenService:Create(item.scale, ti, {Scale = opening and item.baseScale or (item.baseScale * 0.84)}):Play()
+						TweenService:Create(item.wrapper, ti, {GroupTransparency = opening and 0 or 1}):Play()
+					end)
+				end)
+			end
+			task.delay(maxTime, function()
+				for _, item in ipairs(made) do pcall(function()
+					if item.child.Parent == item.wrapper then item.child.Parent = item.parent; item.child.Position = item.pos; item.child.Rotation = item.rot end
+					if item.createdScale then item.scale:Destroy() else item.scale.Scale = item.baseScale end
+					item.wrapper:Destroy()
+				end) end
+				done()
+			end)
+		end
+		local function toggle()
+			if not screen.Parent then return end
+			if busy then queued = not queued; return end
+			busy = true
+			local opening = not screen.Enabled
+			if opening then screen.Enabled = true end -- existing listener restores related ScreenGuis
+			local style = opening and SET.menuOpenAnimation or SET.menuCloseAnimation
+			if style ~= "Smooth" and style ~= "Tweenslop" and style ~= "Instant" then style = "Smooth" end
+			local function startTransition()
+				if not screen.Parent then busy = false; queued = false; return end
+				transition(opening, style, function()
+					if not opening and screen.Parent then screen.Enabled = false end
+					busy = false
+					if queued then queued = false; task.defer(toggle) end
+				end)
+			end
+			-- Let the existing Enabled listener restore all auxiliary GUI screens first.
+			if opening then task.defer(startTransition) else startTransition() end
+		end
+		System.toggleGuiAnimated = toggle
+	end
 
 	GUIObject.MainFrame = new("Frame", { Name = "_EngineMainFrameStub", BackgroundTransparency = 1, Visible = false, Size = UDim2.fromOffset(1, 1), Parent = screen })
 
@@ -16952,6 +17286,7 @@ function RoClothes(Player)
 
 		local function _destroy(inst) if inst then pcall(function() inst:Destroy() end) end end
 		pcall(function() _destroy(GUIObject and GUIObject.Screen) end)
+		pcall(function() _destroy(GUIObject and GUIObject.ToastScreen) end)
 		pcall(function() _destroy(GUIObject and GUIObject.HomeScreen) end)
 		pcall(function() _destroy(GUIObject and GUIObject.PanelScreen) end)
 		pcall(function() _destroy(GUIObject and GUIObject.PickerScreen) end)
@@ -48938,7 +49273,7 @@ end
 			if System._keybindsOff and System._keybindsOff() then return end
 
 			if Keycode.KeyCode == KEYBIND and not System._photoExit then
-				GUIObject.Screen.Enabled = not GUIObject.Screen.Enabled
+				if System.toggleGuiAnimated then System.toggleGuiAnimated() else GUIObject.Screen.Enabled = not GUIObject.Screen.Enabled end
 			end
 			if Keycode.KeyCode == hpKEYBIND then
 				HealFunction()
