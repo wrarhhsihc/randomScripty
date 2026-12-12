@@ -84,7 +84,7 @@ pcall(function() MS = game:GetService("MaterialService") end)
 
 local _RC_VER      = "V4.5.117.1115-blue"
 local _RC_VER_DATE = "2026-11-14"
-local _RC_MOD_VER = "XWrath improvements v1.1.2"
+local _RC_MOD_VER = "XWrath improvements v1.1.3"
 
 -- ============================================================
 -- your hosts (baked in for your copies).
@@ -29822,7 +29822,18 @@ function RoClothes(Player)
 	-- source part's Transparency rather than its local transparency modifier.
 	-- Only the local player's actual direct body parts with real replacements
 	-- are eligible; no search by Workspace name or blanket descendant hiding.
+	function Function._stopR6BodyCompatGuard()
+		local guard = System._r6BodyGuard
+		if not guard then return end
+		System._r6BodyGuard = nil
+		guard.active = false
+		if guard.bindName then pcall(function() RS:UnbindFromRenderStep(guard.bindName) end) end
+		if guard.frameConn then pcall(function() guard.frameConn:Disconnect() end) end
+		for _, c in ipairs(guard.connections) do pcall(function() c:Disconnect() end) end
+	end
+
 	function Function._restoreR6BodyCompat()
+		Function._stopR6BodyCompatGuard()
 		local pd = PlayerData[Player.Name]
 		local saved = pd and pd._r6BodyCompatSaved
 		if not saved then return end
@@ -29848,8 +29859,10 @@ function RoClothes(Player)
 		if not (System._sessionAlive ~= false and char and char.Parent and hum
 			and hum.RigType == Enum.HumanoidRigType.R6 and pd.Character == char
 			and pl and pl.Organ and pl.ParentTransparency and pl.OriginalTransparency) then return end
+		Function._stopR6BodyCompatGuard()
 		local saved = pd._r6BodyCompatSaved or {}
 		pd._r6BodyCompatSaved = saved
+		local tracked = {}
 		for _, entry in ipairs({
 			{"Torso", "TorsoType"}, {"Left Arm", "ArmType"}, {"Right Arm", "ArmType"},
 			{"Left Leg", "LegsType"}, {"Right Leg", "LegsType"},
@@ -29864,9 +29877,64 @@ function RoClothes(Player)
 				if original == nil then original = real.Transparency end
 				if saved[real] == nil then saved[real] = original end
 				if pl.OriginalTransparency[real] == nil then pl.OriginalTransparency[real] = saved[real] end
-				pl.ParentTransparency[real] = {D = saved[real], T = 1, _r6Compat = true}
+				local property = {D = saved[real], T = 1, _r6Compat = true}
+				pl.ParentTransparency[real] = property
+				tracked[#tracked + 1] = {part = real, replacement = replacement, property = property, field = field}
 			end
 		end
+		if #tracked == 0 then
+			warn("[DripSync] R6 transparency guard: no eligible original body parts with replacements were found.")
+			return
+		end
+
+		local guard = {active = true, connections = {}, tracked = tracked}
+		System._r6BodyGuard = guard
+		local function valid(item)
+			return guard.active and System._sessionAlive ~= false and Player.Character == char
+				and PlayerData[Player.Name] == pd and pd.CurrentPartList == pl
+				and item.part.Parent == char and item.replacement.Parent ~= nil
+				and pl.ParentTransparency[item.part] == item.property and item.property.T == 1
+				and type(pd[item.field]) == "number" and pd[item.field] > 0
+		end
+		local function force(item)
+			if not valid(item) then return end
+			pcall(function()
+				if item.part.Transparency ~= 1 then item.part.Transparency = 1 end
+				if item.part.LocalTransparencyModifier ~= 1 then item.part.LocalTransparencyModifier = 1 end
+			end)
+		end
+		for _, item in ipairs(tracked) do
+			local ok, conn = pcall(function()
+				return item.part:GetPropertyChangedSignal("Transparency"):Connect(function()
+					if item.pending or not valid(item) or item.part.Transparency == 1 then return end
+					-- Coalesce game writes; the frame guard is the independent fallback.
+					item.pending = true
+					task.defer(function()
+						force(item)
+						item.pending = false
+					end)
+				end)
+			end)
+			if ok then guard.connections[#guard.connections + 1] = conn end
+		end
+		local function forceAll()
+			if not guard.active then return end
+			for _, item in ipairs(tracked) do force(item) end
+		end
+		-- Runs separately from DripSync's main update loop and late in the frame.
+		-- This can't guarantee victory over another later-writing client script.
+		local bindName = "RC_R6BodyGuard_" .. System.RCTag
+		local bound = pcall(function()
+			RS:BindToRenderStep(bindName, Enum.RenderPriority.Last.Value + 100, forceAll)
+		end)
+		if bound then
+			guard.bindName = bindName
+		else
+			local ok, conn = pcall(function() return RS.RenderStepped:Connect(forceAll) end)
+			if ok then guard.frameConn = conn else warn("[DripSync] R6 transparency guard could not start its frame watcher.") end
+		end
+		forceAll()
+		print("[DripSync] R6 transparency guard active for " .. #tracked .. " original body part(s).")
 	end
 
 	System.GlobalMaid:Give(Player.CharacterRemoving:Connect(function(character)
@@ -31382,7 +31450,8 @@ function RoClothes(Player)
 						DataDetail._ceRetried = nil
 						pcall(Function._dedupeOrphans, DataDetail)
 						if Data == Player.Name and not DataDetail.IsClone then
-							pcall(Function._applyR6BodyCompat, DataDetail)
+							local compatOk, compatErr = pcall(Function._applyR6BodyCompat, DataDetail)
+							if not compatOk then warn("[DripSync] R6 transparency guard failed:", compatErr) end
 						end
 					end
 				end
