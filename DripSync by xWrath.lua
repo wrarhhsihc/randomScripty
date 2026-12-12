@@ -4916,12 +4916,7 @@ _KR.HL.Type = function(h)
 	lbl({ Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, RichText = true, Text = "Welcome home, <b>" .. name .. "</b>", TextSize = 16, TextColor3 = T.txt2, LayoutOrder = 2, Parent = hello })
 	cards[#cards + 1] = hello
 
-	-- Keep the log in the visible clock column, immediately under the greeting.
-	-- This is dashboard content, not an extra Home button or a News item.
-	local updateCard = _KR.HL.updateCard(left, 3)
-	cards[#cards + 1] = updateCard
-
-	local glance = _KR.HL.hrow(left, 62, 28, 4)
+	local glance = _KR.HL.hrow(left, 62, 28, 3)
 	local function num(cap, i)
 		local c = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = i * 2, Parent = glance })
 		local v = lbl({ Size = UDim2.new(0, 0, 0, 36), AutomaticSize = Enum.AutomaticSize.XY, Text = "-", Font = FONTB, TextSize = 32, TextXAlignment = Enum.TextXAlignment.Left, Parent = c })
@@ -4932,7 +4927,7 @@ _KR.HL.Type = function(h)
 	L.players = num("PLAYERS", 1); L.friends = num("FRIENDS ONLINE", 2); L.up = num("IN SERVER", 3); L.runs = num("TOTAL RUNS", 4)
 	L.friends.Text = "0"; L.runs.Text = _KR.HL._rn and fmtNum(_KR.HL._rn) or "-"; L.upShort = true
 	cards[#cards + 1] = glance
-	local links = _KR.HL.hrow(left, 24, 24, 5)
+	local links = _KR.HL.hrow(left, 24, 24, 4)
 	_KR.HL.link(links, "Executor guide", _KR.HL.guide, 1, 14)
 	local chatLk = _KR.HL.link(links, "Open chat", nil, 2, 14); chatLk.MouseButton1Click:Connect(function() _KR.HL.chat() end)
 	_KR.HL.link(links, "Join Discord", _KR.HL.discord, 3, 14)
@@ -4940,7 +4935,7 @@ _KR.HL.Type = function(h)
 	_KR.HL.link(links, "UI Settings", _KR.HL.settings, 5, 14)
 	cards[#cards + 1] = links
 
-	local foot = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 6, Parent = left }); vlist(foot, 6)
+	local foot = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 5, Parent = left }); vlist(foot, 6)
 	do local r = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Parent = foot }); pad(r, 16, 0, 0, 0)
 		local d = new("Frame", { Position = UDim2.new(0, -16, 0, 5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0, Parent = r }); corner(d, 3)
 		lbl({ Size = UDim2.new(0.9, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = _KR.HL.WARN, TextSize = 11.5, TextColor3 = T.txt3, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Parent = r }) end
@@ -4973,6 +4968,13 @@ _KR.HL.Type = function(h)
 		end
 	end
 	_KR.HL.link(nc, "All news", function() _KR.HL.news() end, 20, 13)
+	-- Use the same news-column list, label and link helpers as the existing dashboard.
+	-- This is a separate update log, not an item in the News feed.
+	local update = (_KR._updateLogEntries and _KR._updateLogEntries[1]) or { version = "v1.2.1", title = "Update logs added", note = "Thanks for checking out the update logs! — XWrath" }
+	lbl({ Name = "DashboardUpdateHeading", Size = UDim2.new(1, 0, 0, 14), Text = "UPDATE LOG", Font = FONTB, TextSize = 11, TextColor3 = T.accent, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 21, Parent = nc })
+	local updateLink = _KR.HL.link(nc, tostring(update.version) .. "  ·  " .. tostring(update.title), function() _KR.HL.updates() end, 22, 13)
+	updateLink.Name = "DashboardUpdateLog"
+	lbl({ Name = "DashboardUpdateNote", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = tostring(update.note or ""), TextSize = 11.5, TextColor3 = T.txt3, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 23, Parent = nc })
 	cards[#cards + 1] = nc
 	_KR.HL.feed(L, function() return wrap.Parent ~= nil end)
 	return { header = clockB, letters = {}, host = wrap, cards = cards }
