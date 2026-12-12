@@ -4968,6 +4968,9 @@ _KR.HL.Type = function(h)
 		end
 	end
 	_KR.HL.link(nc, "All news", function() _KR.HL.news() end, 20, 13)
+	-- Put the update log directly under News in the clock-and-date layout.
+	-- nc is already animated as one card; avoid separately fading its child twice.
+	_KR.HL.updateCard(nc, 21)
 	cards[#cards + 1] = nc
 	_KR.HL.feed(L, function() return wrap.Parent ~= nil end)
 	return { header = clockB, letters = {}, host = wrap, cards = cards }
@@ -5041,7 +5044,7 @@ local function buildHome(h)
 	do local lay = _KR.homeLay(); _KR._hlWideBuilt = _KR.HL.wide(); h.Size = UDim2.fromOffset(_KR.homeWidth(lay), 0)
 		if lay ~= "Dashboard" and _KR.HL[lay] then
 			local built = _KR.HL[lay](h)
-			if lay ~= "Widgets" then
+			if lay ~= "Widgets" and lay ~= "Type" then
 				local c = _KR.HL.updateCard(h, 99)
 				if built and built.cards then table.insert(built.cards, c) end
 			end
