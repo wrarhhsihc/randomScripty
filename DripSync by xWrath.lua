@@ -9680,14 +9680,14 @@ Ktb9R9KclljpS6w0oqrGzMcCKRggUfDb4NGrbkdKesRHSmOWR+yBbmIm0kVRklTRemywmzhUSoSqAEcQ
 wp0WmW0UveqhL/zE5P30uSOKSechdSr7oqKpU90U0ZIGvPZlgbpxgGlUtxCJY+HOCDkHwNKgds0sski/hL6U2T3vhSpUozuQ3H8B/Sn6f/kMP9ApUqFyPl8hPWe7Wf5Xpv8A+0/gaVKn
 IbD5i3j/AIa+lcNKlTSXuRye41ZC9/yl/WlSoXJKuAi192rOz94UqVA5BoqaP3aVKkEkOpClSpSMdXRSpUDWPFOFKlQMY8UjSpUDBhrlKlQPFUie6KVKkEkOpUqVKMP/2Q==]==]
 	local UPDATE_LOGS = {
-		{ title = "Update logs added", version = "v1.2.1", body = "Added an update log to the dashboard, separate from News. Open it to see the remake's update history and notes.\n\nDripSync is still in maintenance, and some bugs may remain.", note = "Thanks for checking out the update logs! — XWrath" },
-		{ title = "Maintenance & menu update", version = "v1.2.0", body = "DripSync is still in maintenance, and some bugs may remain.\n\nAdded separate opening and closing GUI animations, including experimental Tweenslop, and a startup maintenance warning.\n\nThe R6 transparency guard remains experimental and may not override every game.", note = "Thanks for your patience while I work on the remake! — XWrath" },
+		{ title = "Update logs added", version = "v1.2.1", body = "Added an update log to the dashboard, separate from News. Open it to see the remake's update history and notes.\n\nThe XWrath remake is still in maintenance, and some bugs may remain.", note = "Thanks for checking out the update logs! — XWrath" },
+		{ title = "Maintenance & menu update", version = "v1.2.0", body = "The XWrath remake is still in maintenance, and some bugs may remain.\n\nAdded separate opening and closing GUI animations, including experimental Tweenslop, and a startup maintenance warning.\n\nThe R6 transparency guard remains experimental and may not override every game.", note = "Thanks for your patience while I work on the remake! — XWrath" },
 		{ title = "Loading screen options", version = "v1.1.x", body = "Added On, Off and Auto loading-screen choices, plus a lighter blue visual refresh. Off is recommended if the loading screen causes lag.", note = "The original news feed remains available separately." },
 		{ title = "DripSync improvements", version = "v1.0.0", body = "Improved installer reporting, added a cached clothing fallback, clarified Avatar Sync status, and cached fonts where supported.", note = "More improvements are planned; some features depend on Roblox, the executor and content availability." },
 	}
 	_KR._updateLogEntries = UPDATE_LOGS
 	updatesPanel = new("Frame", { Name = "UpdatesPanel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, vp.X + 40, 0.5, 0), Size = UDim2.fromOffset(1040, 700), BackgroundTransparency = 1, ZIndex = 8, Parent = homeView })
-	lbl({ Size = UDim2.new(1, 0, 0, 30), Text = "Updates & Maintenance", Font = FONTB, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = updatesPanel })
+	lbl({ Size = UDim2.new(1, 0, 0, 30), Text = "XWrath Remake Updates", Font = FONTB, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = updatesPanel })
 	lbl({ Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 20), Text = "Update logs and notes from XWrath — separate from News", TextColor3 = T.txt3, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = updatesPanel })
 	local list = new("ScrollingFrame", { Position = UDim2.fromOffset(0, 65), Size = UDim2.new(0.32, -10, 1, -65), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 9, Parent = updatesPanel }); vlist(list, 8); pad(list, 2, 8, 2, 8)
 	local detail = new("ScrollingFrame", { Position = UDim2.new(0.32, 14, 0, 65), Size = UDim2.new(0.68, -14, 1, -65), BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 9, Parent = updatesPanel }); vlist(detail, 12); pad(detail, 4, 12, 2, 14)
@@ -12637,7 +12637,7 @@ A.playIntro = function(previewDownload)
 
 			if not _KR._maintenanceShown then
 				_KR._maintenanceShown = true
-				task.delay(0.7, function() if _KR.toastScreen and _KR.toastScreen.Parent then toast("Maintenance", "This Script is still in Maintenance, except some bugs!", "warn", nil, true) end end)
+				task.delay(0.7, function() if _KR.toastScreen and _KR.toastScreen.Parent then toast("Remake maintenance", "This Script is still in Maintenance, except some bugs!", "warn", nil, true) end end)
 			end
 			task.delay(1.1, function() toast("Welcome to RoClothes:DripSync", "Your SmartBar is ready - tap a tab to start, or your avatar for Home.", "ok") end)
 	end
