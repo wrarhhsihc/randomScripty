@@ -879,6 +879,8 @@ do
 							States = {},
 							SpawnQueue = {},
 							SpawnOrder = 0,
+							RecoverySpawnedToys = setmetatable({}, { __mode = "k" }),
+							FixAllRunning = false,
 							RuntimeGates = {},
 							RuntimeConnections = {},
 							AutoRejoinBusy = false,
@@ -8144,7 +8146,7 @@ end
 					end
 
 					api.SpawnToy = function(arg, arg2, arg3, arg4)
-						if type(arg) ~= "string" or arg == "" then
+						if sharedState.FixAllRunning or type(arg) ~= "string" or arg == "" then
 							return
 						end
 
@@ -8187,6 +8189,7 @@ end
 							end
 						end
 
+						if sharedState.FixAllRunning then return end
 						local value22, value23 = api.Char()
 						if not value23 then
 							return
@@ -8201,10 +8204,21 @@ end
 							sharedState.States.Owning = true
 						end
 
+						if sharedState.FixAllRunning then
+							sharedState.States.Spawning = false
+							if state12 then sharedState.States.Owning = false end
+							return
+						end
+
 						if localPlayer.CanSpawnToy.Value == false then
 							repeat
 								task.wait()
-							until localPlayer.CanSpawnToy.Value
+							until sharedState.FixAllRunning or localPlayer.CanSpawnToy.Value
+							if sharedState.FixAllRunning then
+								sharedState.States.Spawning = false
+								if state12 then sharedState.States.Owning = false end
+								return
+							end
 						end
 
 						local cframe
@@ -8231,6 +8245,7 @@ end
 						connection = toysFolder.ChildAdded:Connect(function(child)
 							if child.Name == arg then
 								value25 = child
+								sharedState.RecoverySpawnedToys[child] = true
 
 								if arg4 then
 									sharedState.ToyAuraReserved[child] = true
@@ -8313,6 +8328,7 @@ end
 
 					api.DestroyToy = function(arg)
 						if arg and arg:IsA("Model") then
+							sharedState.RecoverySpawnedToys[arg] = nil
 							remotes.DestroyToy:FireServer(arg)
 						end
 					end
@@ -18340,6 +18356,77 @@ Escape Timer: %*]]
 				tabPages.Settings:Show()
 			end,
 		})
+
+		Greetings:AddButton({
+			Text = "Fix All / Recover",
+			Tooltip = "Turns off active Resonance features, cleans up toys/effects spawned by the script, and clears stuck action states. Turn features back on manually afterward.",
+			Func = function()
+				if sharedState.FixAllRunning then return end
+				sharedState.FixAllRunning = true
+				task.spawn(function()
+					for _, toggle in pairs(toggles) do
+						if toggle and toggle.Value == true and toggle.SetValue then
+							pcall(function() toggle:SetValue(false) end)
+						end
+					end
+
+					task.wait(0.15)
+					local cleanupCalls = {
+						function() api.SetGucciAntiGrab(false) end,
+						function() api.SetSilentAim(false) end,
+						function() api.SetDesync(false) end,
+						function() api.SetLookFigures(false) end,
+						function() api.SetAntiShurikenLag(false) end,
+						function() api.SetBrokenPartHighlights(false) end,
+						function() api.ClearFling() end,
+						function() api.CleanupAutoClicker() end,
+						function() api.SetCharacterHighlight(false) end,
+						function() api.SetBoostFPS(false) end,
+						function() api.SetChinaHat(false) end,
+						function() api.SetCustomCrosshair(false) end,
+						function() api.SetCameraNoclip(false) end,
+						function() api.ClearDestroyObjects() end,
+						function() api.ClearObjectGroups() end,
+						function() api.ClearAnchors() end,
+						function() api.ClearAuraVisuals() end,
+						function() api.ClearCoconutForms() end,
+						function() api.CleanupESP() end,
+						function() api.ClearMutedSounds() end,
+						function() api.StopControlCharacter() end,
+						function() api.StopFly() end,
+						function() methodQueue.CancelAll() end,
+						function() charRegistry.ClearModels(true) end,
+						function() charRegistry.CleanupCandidates() end,
+						function() api.DisconnectRuntimeConnections() end,
+				}
+					for _, cleanup in ipairs(cleanupCalls) do pcall(cleanup) end
+
+					-- Let already-started server spawn requests finish before the final cleanup sweep.
+					task.wait(1.4)
+					local spawnedToys = sharedState.RecoverySpawnedToys
+					if spawnedToys then
+						for toy in pairs(spawnedToys) do
+							if toy and toy.Parent then pcall(api.DestroyToy, toy) end
+							spawnedToys[toy] = nil
+						end
+					end
+					local recoveryMicrowave = toysFolder and toysFolder:FindFirstChild("RSCMicrowave")
+					if recoveryMicrowave then pcall(api.DestroyToy, recoveryMicrowave) end
+					if value18 then
+						pcall(api.DestroyToy, value18)
+						value18 = nil
+					end
+
+					for _, key in ipairs({ "Spawning", "Owning", "Escaping", "DestroyingToys" }) do
+						sharedState.States[key] = false
+					end
+					for key in pairs(featureState) do featureState[key] = false end
+					sharedState.FixAllRunning = false
+					pcall(api.UpdateEnabledToggleCount)
+					pcall(notify, "Recovery finished. Active features were reset; you can turn them on again now.", "Fix All")
+				end)
+			end,
+		})
 	end
 
 	do
@@ -18388,20 +18475,17 @@ Escape Timer: %*]]
 
 			Changelog:AddLabel({ Text = [[<b>Resonance v2.10</b>
 • Toys Aura
-• Anti-Lag Exploit
-• Reanimation for Anti Grab
-• Allow sitting
-• Pause Gucci
-• Fix All button
+• Anti-Lag mode (including the New mode)
+• Pause Your Gucci
+• Fix All / Recover button
 • Void Platform teleport
 • Invisible Teleportation [Network]
 • Limb rotation copying
 • Body/limb damping settings
-• Reset timer/flag limits
 • Sticky ESP
-• Custom presets/JSON sharing
-• Watermark content
-• UI animation/sidebar style
+• Custom presets and JSON config sharing
+• Watermark content controls
+• UI animation controls and sidebar resizing
 
 <b>Fixed</b>
 • Overlapping parts in Anti Network Ownership
