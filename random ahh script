@@ -881,6 +881,7 @@ do
 							SpawnOrder = 0,
 							RecoverySpawnedToys = setmetatable({}, { __mode = "k" }),
 							FixAllRunning = false,
+							FixAllErrors = {},
 							RuntimeGates = {},
 							RuntimeConnections = {},
 							AutoRejoinBusy = false,
@@ -18358,72 +18359,32 @@ Escape Timer: %*]]
 		})
 
 		Greetings:AddButton({
-			Text = "Fix All / Recover",
-			Tooltip = "Turns off active Resonance features, cleans up toys/effects spawned by the script, and clears stuck action states. Turn features back on manually afterward.",
+			Text = "Fix All",
+			Tooltip = "Checks callback errors, prints the control that failed, and resets only toggles whose callbacks errored. Working features are left alone.",
 			Func = function()
 				if sharedState.FixAllRunning then return end
+				local errors = sharedState.FixAllErrors
+				if not errors or #errors == 0 then
+					notify("No Errors or Broken Stuffs", "Fix All")
+					return
+				end
+
+				local pending = table.clone(errors)
+				table.clear(errors)
 				sharedState.FixAllRunning = true
+				notify("Fixing Error", "Fix All")
 				task.spawn(function()
-					for _, toggle in pairs(toggles) do
-						if toggle and toggle.Value == true and toggle.SetValue then
-							pcall(function() toggle:SetValue(false) end)
+					for _, issue in ipairs(pending) do
+						warn(("[Resonance Fix All] Error in %s:\n%s"):format(issue.Name or "unknown control", tostring(issue.Traceback)))
+						local option = issue.Option
+						if option and option.Type == "Toggle" and option.Value == true and option.SetValue then
+							pcall(function() option:SetValue(false) end)
 						end
 					end
-
-					task.wait(0.15)
-					local cleanupCalls = {
-						function() api.SetGucciAntiGrab(false) end,
-						function() api.SetSilentAim(false) end,
-						function() api.SetDesync(false) end,
-						function() api.SetLookFigures(false) end,
-						function() api.SetAntiShurikenLag(false) end,
-						function() api.SetBrokenPartHighlights(false) end,
-						function() api.ClearFling() end,
-						function() api.CleanupAutoClicker() end,
-						function() api.SetCharacterHighlight(false) end,
-						function() api.SetBoostFPS(false) end,
-						function() api.SetChinaHat(false) end,
-						function() api.SetCustomCrosshair(false) end,
-						function() api.SetCameraNoclip(false) end,
-						function() api.ClearDestroyObjects() end,
-						function() api.ClearObjectGroups() end,
-						function() api.ClearAnchors() end,
-						function() api.ClearAuraVisuals() end,
-						function() api.ClearCoconutForms() end,
-						function() api.CleanupESP() end,
-						function() api.ClearMutedSounds() end,
-						function() api.StopControlCharacter() end,
-						function() api.StopFly() end,
-						function() methodQueue.CancelAll() end,
-						function() charRegistry.ClearModels(true) end,
-						function() charRegistry.CleanupCandidates() end,
-						function() api.DisconnectRuntimeConnections() end,
-				}
-					for _, cleanup in ipairs(cleanupCalls) do pcall(cleanup) end
-
-					-- Let already-started server spawn requests finish before the final cleanup sweep.
-					task.wait(1.4)
-					local spawnedToys = sharedState.RecoverySpawnedToys
-					if spawnedToys then
-						for toy in pairs(spawnedToys) do
-							if toy and toy.Parent then pcall(api.DestroyToy, toy) end
-							spawnedToys[toy] = nil
-						end
-					end
-					local recoveryMicrowave = toysFolder and toysFolder:FindFirstChild("RSCMicrowave")
-					if recoveryMicrowave then pcall(api.DestroyToy, recoveryMicrowave) end
-					if value18 then
-						pcall(api.DestroyToy, value18)
-						value18 = nil
-					end
-
-					for _, key in ipairs({ "Spawning", "Owning", "Escaping", "DestroyingToys" }) do
-						sharedState.States[key] = false
-					end
-					for key in pairs(featureState) do featureState[key] = false end
+					task.wait()
 					sharedState.FixAllRunning = false
 					pcall(api.UpdateEnabledToggleCount)
-					pcall(notify, "Recovery finished. Active features were reset; you can turn them on again now.", "Fix All")
+					notify("Done, Fixed Errors occurred", "Fix All")
 				end)
 			end,
 		})
@@ -18477,7 +18438,7 @@ Escape Timer: %*]]
 • Toys Aura
 • Anti-Lag mode (including the New mode)
 • Pause Your Gucci
-• Fix All / Recover button
+• Fix All button with callback error checking
 • Void Platform teleport
 • Invisible Teleportation [Network]
 • Limb rotation copying
@@ -28305,6 +28266,72 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
 				end)
 			end
 		end
+
+		-- Observe UI callbacks so Fix All can name the control that threw an error.
+		local callbackOwners = setmetatable({}, { __mode = "k" })
+		for optionKey, option in pairs(options) do
+			if option and type(option.Callback) == "function" then
+				callbackOwners[option.Callback] = {
+					Name = tostring(option.Text or option.Title or optionKey),
+					Option = option,
+				}
+			end
+		end
+		local originalSafeCallback = uiLib.SafeCallback
+		uiLib.SafeCallback = function(self, callback, ...)
+			if type(callback) ~= "function" then
+				return originalSafeCallback(self, callback, ...)
+			end
+			local owner = callbackOwners[callback]
+			local controlName = owner and owner.Name or "Unmapped UI action"
+			if not owner and debug and debug.info then
+				local ok, source, line = pcall(debug.info, callback, "sl")
+				if ok and source then controlName = ("UI action at %s:%s"):format(tostring(source), tostring(line or "?")) end
+			end
+			local wrapped = function(...)
+				sharedState.FixAllLastControl = { Name = controlName, Time = os.clock() }
+				local result = table.pack(xpcall(callback, function(err)
+					return debug and debug.traceback and debug.traceback(tostring(err), 2) or tostring(err)
+				end, ...))
+				if not result[1] then
+					local errorRecord = {
+						Name = controlName,
+						Option = owner and owner.Option,
+						Traceback = tostring(result[2]),
+						Time = os.clock(),
+					}
+					local errorList = sharedState.FixAllErrors
+					if #errorList < 50 then table.insert(errorList, errorRecord) end
+					sharedState.FixAllLastError = errorRecord
+					warn(("[Resonance Button Checker] %s failed:\n%s"):format(controlName, errorRecord.Traceback))
+					error(errorRecord.Traceback, 0)
+				end
+				return table.unpack(result, 2, result.n)
+			end
+			return originalSafeCallback(self, wrapped, ...)
+		end
+
+		local LogService = game:GetService("LogService")
+		uiLib:GiveSignal(LogService.MessageOut:Connect(function(message, messageType)
+			if unloaded or messageType ~= Enum.MessageType.MessageError then return end
+			local messageText = tostring(message)
+			local now = os.clock()
+			local recent = sharedState.FixAllLastError
+			local firstErrorLine = recent and recent.Traceback:match("^[^\n]+")
+			if recent and now - recent.Time < 2 and firstErrorLine and messageText:find(firstErrorLine, 1, true) then
+				return
+			end
+			local lastControl = sharedState.FixAllLastControl
+			local errorRecord = {
+				Name = lastControl and now - lastControl.Time < 3 and (lastControl.Name .. " (runtime error)") or "Console/runtime error (unmapped)",
+				Option = nil,
+				Traceback = messageText,
+				Time = now,
+			}
+			if #sharedState.FixAllErrors < 50 then table.insert(sharedState.FixAllErrors, errorRecord) end
+			sharedState.FixAllLastError = errorRecord
+			warn(("[Resonance Button Checker] %s:\n%s"):format(errorRecord.Name, messageText))
+		end))
 
 		for _, value20 in toggles, nil, nil do
 			if value20 and value20.OnChanged then
